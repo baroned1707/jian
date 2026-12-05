@@ -1,7 +1,9 @@
 //! `jian-ops-schema` — canonical types + JSON Schema for Jian `.op` files.
 
 pub mod app;
+pub mod audio;
 pub mod breakpoint;
+pub mod comment;
 pub mod compat;
 pub mod constraints;
 pub mod conversion;
@@ -33,13 +35,16 @@ pub mod style;
 pub mod variable;
 pub mod version;
 
+pub use comment::{
+    CanvasComment, CommentAnchor, CommentAuthor, CommentAuthorKind, CommentMessage, CommentStatus,
+};
 pub use compat::load_str;
 pub use design_md::{DesignMdColor, DesignMdSpec, DesignMdTypography};
 pub use document::PenDocument;
 pub use error::{LoadResult, LoadWarning, OpsResult, OpsSchemaError};
 pub use motion::{
-    Easing, Keyframe, MotionPreference, MotionTrigger, NodeAnimation, NodeAnimationFillMode,
-    Transition,
+    Easing, Iterations, Keyframe, MotionPreference, MotionTrigger, NodeAnimation,
+    NodeAnimationFillMode, Transition,
 };
 
 #[cfg(test)]

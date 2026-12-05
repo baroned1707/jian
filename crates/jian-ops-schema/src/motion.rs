@@ -151,7 +151,8 @@ impl<'de> Deserialize<'de> for Keyframe {
     }
 }
 
-/// The two P1 lifecycle triggers.
+/// What starts a node animation: the screen mounting, the node scrolling into
+/// view, or an interaction (`play_motion`) naming the animation's `id`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[cfg_attr(feature = "export-ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "export-ts", ts(export, export_to = "ops.ts"))]
@@ -162,6 +163,9 @@ pub enum MotionTrigger {
     #[serde(rename = "inView")]
     #[cfg_attr(feature = "export-ts", ts(rename = "inView"))]
     InView,
+    #[serde(rename = "manual")]
+    #[cfg_attr(feature = "export-ts", ts(rename = "manual"))]
+    Manual,
 }
 
 /// Fill policy for a node declaration. P1 intentionally keeps only the CSS
@@ -188,6 +192,10 @@ pub enum NodeAnimationFillMode {
 #[serde(rename_all = "camelCase")]
 pub struct NodeAnimation {
     pub trigger: MotionTrigger,
+    /// Names the animation for `play_motion`. Required for `manual`, unique
+    /// within one node, and shared across nodes to form one sequence.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
     #[serde(deserialize_with = "deserialize_keyframes")]
     pub keyframes: Vec<Keyframe>,
     pub duration_ms: u64,
@@ -195,18 +203,15 @@ pub struct NodeAnimation {
     pub delay_ms: u64,
     #[serde(default)]
     pub easing: Easing,
-    #[serde(default = "default_iterations", skip_serializing_if = "is_one")]
-    pub iterations: u32,
+    #[serde(default, skip_serializing_if = "Iterations::is_default")]
+    #[cfg_attr(feature = "export-ts", ts(type = "number | \"infinite\""))]
+    pub iterations: Iterations,
     #[serde(default, skip_serializing_if = "is_forwards")]
     pub fill_mode: NodeAnimationFillMode,
     #[serde(default = "default_once", skip_serializing_if = "is_true")]
     pub once: bool,
     #[serde(default, flatten)]
     pub extra: ExtraJson,
-}
-
-fn default_iterations() -> u32 {
-    1
 }
 
 fn default_once() -> bool {
@@ -217,16 +222,116 @@ fn is_zero(value: &u64) -> bool {
     *value == 0
 }
 
-fn is_one(value: &u32) -> bool {
-    *value == 1
-}
-
 fn is_true(value: &bool) -> bool {
     *value
 }
 
 fn is_forwards(value: &NodeAnimationFillMode) -> bool {
     *value == NodeAnimationFillMode::Forwards
+}
+
+/// How many times an animation plays. `"infinite"` repeats until the node
+/// unmounts or an interaction stops it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Iterations {
+    Count(u32),
+    Infinite,
+}
+
+impl Default for Iterations {
+    fn default() -> Self {
+        Self::Count(1)
+    }
+}
+
+impl Iterations {
+    pub fn is_infinite(self) -> bool {
+        self == Self::Infinite
+    }
+
+    /// The pass count, with `Infinite` mapped to `cap`.
+    pub fn count_or(self, cap: u32) -> u32 {
+        match self {
+            Self::Count(count) => count,
+            Self::Infinite => cap,
+        }
+    }
+
+    pub fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
+impl Serialize for Iterations {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Self::Count(count) => serializer.serialize_u32(*count),
+            Self::Infinite => serializer.serialize_str(INFINITE_ITERATIONS),
+        }
+    }
+}
+
+const INFINITE_ITERATIONS: &str = "infinite";
+
+impl<'de> Deserialize<'de> for Iterations {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct IterationsVisitor;
+
+        impl serde::de::Visitor<'_> for IterationsVisitor {
+            type Value = Iterations;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                formatter.write_str("a non-negative integer or \"infinite\"")
+            }
+
+            fn visit_u64<E: Error>(self, value: u64) -> Result<Iterations, E> {
+                u32::try_from(value)
+                    .map(Iterations::Count)
+                    .map_err(|_| E::custom(format!("iterations {value} is out of range")))
+            }
+
+            fn visit_i64<E: Error>(self, value: i64) -> Result<Iterations, E> {
+                u64::try_from(value)
+                    .map_err(|_| E::custom(format!("iterations {value} must not be negative")))
+                    .and_then(|value| self.visit_u64(value))
+            }
+
+            fn visit_str<E: Error>(self, value: &str) -> Result<Iterations, E> {
+                if value == INFINITE_ITERATIONS {
+                    Ok(Iterations::Infinite)
+                } else {
+                    Err(E::custom(format!(
+                        "iterations must be a number or \"infinite\", got {value:?}"
+                    )))
+                }
+            }
+        }
+
+        deserializer.deserialize_any(IterationsVisitor)
+    }
+}
+
+impl schemars::JsonSchema for Iterations {
+    fn schema_name() -> String {
+        "Iterations".to_owned()
+    }
+
+    fn json_schema(generator: &mut schemars::gen::SchemaGenerator) -> schemars::schema::Schema {
+        use schemars::schema::{InstanceType, Schema, SchemaObject, SubschemaValidation};
+        let count = generator.subschema_for::<u32>();
+        let infinite = Schema::Object(SchemaObject {
+            instance_type: Some(InstanceType::String.into()),
+            enum_values: Some(vec![Value::String(INFINITE_ITERATIONS.to_owned())]),
+            ..Default::default()
+        });
+        Schema::Object(SchemaObject {
+            subschemas: Some(Box::new(SubschemaValidation {
+                any_of: Some(vec![count, infinite]),
+                ..Default::default()
+            })),
+            ..Default::default()
+        })
+    }
 }
 
 /// Accept a keyframe array or the two-stop `{from, to}` shorthand.
@@ -325,16 +430,59 @@ fn validate_nodes(nodes: &[PenNode], path: &str) -> Result<(), (String, String)>
     for (index, node) in nodes.iter().enumerate() {
         let node_path = format!("{path}[{index}]");
         if let Some(animations) = node.motion_declarations().1 {
-            for (animation_index, animation) in animations.iter().enumerate() {
-                validate_keyframes(
-                    &animation.keyframes,
-                    &format!("{node_path}.animations[{animation_index}].keyframes"),
-                )?;
-            }
+            validate_animations(animations, &format!("{node_path}.animations"))?;
         }
         if let Some(children) = node.children_ref() {
             validate_nodes(children, &format!("{node_path}.children"))?;
         }
+    }
+    Ok(())
+}
+
+/// Check one node's animation list the way loading a document does:
+/// keyframes run from offset 0 to 1 in order over registered properties,
+/// manual animations carry an id, and ids are unique on the node. Editors
+/// call it before writing an animation so they cannot save a document that
+/// would no longer load. Errors are `(json path under `path`, reason)`.
+pub fn validate_animations(
+    animations: &[NodeAnimation],
+    path: &str,
+) -> Result<(), (String, String)> {
+    let mut ids = std::collections::BTreeSet::new();
+    for (index, animation) in animations.iter().enumerate() {
+        let animation_path = format!("{path}[{index}]");
+        validate_keyframes(&animation.keyframes, &format!("{animation_path}.keyframes"))?;
+        validate_animation_id(animation, &animation_path, &mut ids)?;
+    }
+    Ok(())
+}
+
+fn validate_animation_id(
+    animation: &NodeAnimation,
+    path: &str,
+    ids: &mut std::collections::BTreeSet<String>,
+) -> Result<(), (String, String)> {
+    let Some(id) = animation.id.as_deref() else {
+        if animation.trigger == MotionTrigger::Manual {
+            return Err((
+                format!("{path}.id"),
+                "a manual animation needs an id for play_motion".to_owned(),
+            ));
+        }
+        return Ok(());
+    };
+    let id = id.trim();
+    if id.is_empty() {
+        return Err((
+            format!("{path}.id"),
+            "animation id must not be blank".to_owned(),
+        ));
+    }
+    if !ids.insert(id.to_owned()) {
+        return Err((
+            format!("{path}.id"),
+            format!("animation id {id} is used twice on this node"),
+        ));
     }
     Ok(())
 }

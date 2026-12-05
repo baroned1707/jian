@@ -71,6 +71,23 @@ export type BoolOrExpression = boolean | string;
  */
 export type BreakpointRange = { minWidth: number | null, maxWidth: number | null, };
 
+/**
+ * One comment thread.
+ */
+export type CanvasComment = {
+/**
+ * Stable thread id, unique within the document.
+ */
+id: string, status: CommentStatus, anchor: CommentAnchor,
+/**
+ * The opening message followed by its replies, oldest first.
+ */
+messages: Array<CommentMessage>,
+/**
+ * Unix epoch milliseconds of the last change (message or status).
+ */
+updatedAt?: number | null, };
+
 export type Capability = "storage" | "network" | "camera" | "microphone" | "location" | "notifications" | "clipboard" | "biometric" | "file_system" | "haptic";
 
 /**
@@ -92,6 +109,44 @@ maskType?: MaskType | null,
  * Absence is the source-over default; pass-through groups also stay absent.
  */
 blendMode?: BlendMode | null, theme: { [key in string]?: string } | null, transition: Transition | null, animations: Array<NodeAnimation> | null, minWidth: number | null, maxWidth: number | null, minHeight: number | null, maxHeight: number | null, };
+
+/**
+ * Where a thread is pinned.
+ *
+ * With `nodeId`, the pin follows that node and `x` / `y` are an offset
+ * from the node's top-left corner (absent ⇒ the node's top-right
+ * corner). Without `nodeId`, `x` / `y` are absolute document
+ * coordinates on `pageId` (absent ⇒ the document's first page).
+ */
+export type CommentAnchor = { pageId?: string | null, nodeId?: string | null, x?: number | null, y?: number | null, };
+
+/**
+ * Who wrote a message.
+ */
+export type CommentAuthor = { kind: CommentAuthorKind,
+/**
+ * Display name — a person's name or an agent's name.
+ */
+name: string, };
+
+/**
+ * Whether a message came from a person (GUI) or an agent (MCP).
+ */
+export type CommentAuthorKind = "user" | "agent";
+
+/**
+ * One message in a thread.
+ */
+export type CommentMessage = { author: CommentAuthor, text: string,
+/**
+ * Unix epoch milliseconds.
+ */
+createdAt: number, };
+
+/**
+ * Review state of a thread.
+ */
+export type CommentStatus = "pending" | "addressed" | "archived";
 
 /**
  * Figma-style per-axis anchoring for absolutely positioned nodes.
@@ -123,7 +178,7 @@ export type ConversionKind = "token" | "component" | "screen";
  */
 export type ConversionSpec = { entries: Array<ConversionEntry>, };
 
-export type CornerRadius = number | [number, number, number, number];
+export type CornerRadius = number | [number, number, number, number] | string;
 
 /**
  * One named colour from the design-md colour palette.
@@ -450,9 +505,10 @@ export type MeshVertexStop = { row: number, col: number, color: string, };
 export type MotionPreference = "full" | "reduced";
 
 /**
- * The two P1 lifecycle triggers.
+ * What starts a node animation: the screen mounting, the node scrolling into
+ * view, or an interaction (`play_motion`) naming the animation's `id`.
  */
-export type MotionTrigger = "mount" | "inView";
+export type MotionTrigger = "mount" | "inView" | "manual";
 
 /**
  * Declarative per-node navigation: clicking the node pushes/replaces/pops a route.
@@ -463,7 +519,12 @@ export type NavigationRoute = { "push": string } | { "replace": string } | { "po
 /**
  * One time-based node animation declaration.
  */
-export type NodeAnimation = { trigger: MotionTrigger, keyframes: Array<Keyframe>, durationMs: bigint, delayMs: bigint, easing: Easing, iterations: number, fillMode: NodeAnimationFillMode, once: boolean, } & ({ [key in string]?: JsonValue });
+export type NodeAnimation = { trigger: MotionTrigger,
+/**
+ * Names the animation for `play_motion`. Required for `manual`, unique
+ * within one node, and shared across nodes to form one sequence.
+ */
+id: string | null, keyframes: Array<Keyframe>, durationMs: bigint, delayMs: bigint, easing: Easing, iterations: number | "infinite", fillMode: NodeAnimationFillMode, once: boolean, } & ({ [key in string]?: JsonValue });
 
 /**
  * Fill policy for a node declaration. P1 intentionally keeps only the CSS
@@ -606,7 +667,11 @@ conversion: ConversionSpec | null,
 /**
  * Authored document motion preference. Hosts may reduce further.
  */
-motion: MotionPreference | null, };
+motion: MotionPreference | null,
+/**
+ * Review comment threads pinned to nodes or canvas points.
+ */
+comments: Array<CanvasComment> | null, };
 
 export type PenEffect = { "type": "blur" } & BlurBody | { "type": "background_blur" } & BlurBody | { "type": "shadow" } & ShadowBody;
 
@@ -1069,7 +1134,11 @@ maskType?: MaskType | null,
  */
 blendMode?: BlendMode | null, theme: { [key in string]?: string } | null, transition: Transition | null, animations: Array<NodeAnimation> | null, minWidth: number | null, maxWidth: number | null, minHeight: number | null, maxHeight: number | null, };
 
-export type TextNode = { width: SizingBehavior | null, height: SizingBehavior | null, content: TextContent, fontFamily: string | null, fontSize: number | null, fontWeight: FontWeight | null, fontStyle: FontStyleKind | null, letterSpacing: number | null, lineHeight: number | null, textAlign: TextAlign | null, textAlignVertical: TextAlignVertical | null, textGrowth: TextGrowth | null, underline: boolean | null, strikethrough: boolean | null, fill: Array<PenFill> | null, effects: Array<PenEffect> | null, state: { [key in string]?: StateEntry } | null, bindings: { [key in string]?: Expression } | null, events: EventHandlers | null, lifecycle: NodeLifecycleHooks | null, semantics: SemanticsMeta | null, gestures: GestureOverrides | null, route: NavigationRoute | null, id: string, name: string | null, role: string | null, explain: string | null, x: number | null, y: number | null, rotation: number | null, constraints: Constraints | null, opacity: NumberOrExpression | null, enabled: BoolOrExpression | null, visible: boolean | null, locked: boolean | null,
+export type TextNode = { width: SizingBehavior | null, height: SizingBehavior | null, content: TextContent, fontFamily: string | null,
+/**
+ * A number, or a `$variable` reference resolved at render time.
+ */
+fontSize: NumberOrExpression | null, fontWeight: FontWeight | null, fontStyle: FontStyleKind | null, letterSpacing: number | null, lineHeight: number | null, textAlign: TextAlign | null, textAlignVertical: TextAlignVertical | null, textGrowth: TextGrowth | null, underline: boolean | null, strikethrough: boolean | null, fill: Array<PenFill> | null, effects: Array<PenEffect> | null, state: { [key in string]?: StateEntry } | null, bindings: { [key in string]?: Expression } | null, events: EventHandlers | null, lifecycle: NodeLifecycleHooks | null, semantics: SemanticsMeta | null, gestures: GestureOverrides | null, route: NavigationRoute | null, id: string, name: string | null, role: string | null, explain: string | null, x: number | null, y: number | null, rotation: number | null, constraints: Constraints | null, opacity: NumberOrExpression | null, enabled: BoolOrExpression | null, visible: boolean | null, locked: boolean | null,
 /**
  * Keep this node at its authored viewport position while its nearest
  * scrollable ancestor moves ordinary content.

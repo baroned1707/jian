@@ -156,6 +156,16 @@
           "type": "null"
         }
       ]
+    },
+    "comments": {
+      "description": "Review comment threads pinned to nodes or canvas points.",
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "$ref": "#/definitions/CanvasComment"
+      }
     }
   },
   "definitions": {
@@ -2930,11 +2940,15 @@
               ]
             },
             "fontSize": {
-              "type": [
-                "number",
-                "null"
-              ],
-              "format": "double"
+              "description": "A number, or a `$variable` reference resolved at render time.",
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/NumberOrExpression"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "fontWeight": {
               "anyOf": [
@@ -8951,6 +8965,13 @@
         "trigger": {
           "$ref": "#/definitions/MotionTrigger"
         },
+        "id": {
+          "description": "Names the animation for `play_motion`. Required for `manual`, unique within one node, and shared across nodes to form one sequence.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "keyframes": {
           "type": "array",
           "items": {
@@ -8976,9 +8997,7 @@
           ]
         },
         "iterations": {
-          "type": "integer",
-          "format": "uint32",
-          "minimum": 0.0
+          "$ref": "#/definitions/Iterations"
         },
         "fillMode": {
           "$ref": "#/definitions/NodeAnimationFillMode"
@@ -8990,11 +9009,12 @@
       "additionalProperties": true
     },
     "MotionTrigger": {
-      "description": "The two P1 lifecycle triggers.",
+      "description": "What starts a node animation: the screen mounting, the node scrolling into view, or an interaction (`play_motion`) naming the animation's `id`.",
       "type": "string",
       "enum": [
         "mount",
-        "inView"
+        "inView",
+        "manual"
       ]
     },
     "Keyframe": {
@@ -9015,6 +9035,21 @@
         }
       },
       "additionalProperties": true
+    },
+    "Iterations": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0.0
+        },
+        {
+          "type": "string",
+          "enum": [
+            "infinite"
+          ]
+        }
+      ]
     },
     "NodeAnimationFillMode": {
       "description": "Fill policy for a node declaration. P1 intentionally keeps only the CSS policies needed by mount/inView recipes.",
@@ -9165,6 +9200,10 @@
           },
           "maxItems": 4,
           "minItems": 4
+        },
+        {
+          "description": "A `$variable` reference, resolved at render time like `gap`.",
+          "type": "string"
         }
       ]
     },
@@ -10903,6 +10942,156 @@
       "enum": [
         "full",
         "reduced"
+      ]
+    },
+    "CanvasComment": {
+      "description": "One comment thread.",
+      "type": "object",
+      "required": [
+        "anchor",
+        "id"
+      ],
+      "properties": {
+        "id": {
+          "description": "Stable thread id, unique within the document.",
+          "type": "string"
+        },
+        "status": {
+          "default": "pending",
+          "allOf": [
+            {
+              "$ref": "#/definitions/CommentStatus"
+            }
+          ]
+        },
+        "anchor": {
+          "$ref": "#/definitions/CommentAnchor"
+        },
+        "messages": {
+          "description": "The opening message followed by its replies, oldest first.",
+          "default": [],
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/CommentMessage"
+          }
+        },
+        "updatedAt": {
+          "description": "Unix epoch milliseconds of the last change (message or status).",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0.0
+        }
+      }
+    },
+    "CommentStatus": {
+      "description": "Review state of a thread.",
+      "oneOf": [
+        {
+          "description": "Feedback waiting to be addressed.",
+          "type": "string",
+          "enum": [
+            "pending"
+          ]
+        },
+        {
+          "description": "Changes or a reply have been provided.",
+          "type": "string",
+          "enum": [
+            "addressed"
+          ]
+        },
+        {
+          "description": "Kept for history; skipped by agents unless history is requested.",
+          "type": "string",
+          "enum": [
+            "archived"
+          ]
+        }
+      ]
+    },
+    "CommentAnchor": {
+      "description": "Where a thread is pinned.\n\nWith `nodeId`, the pin follows that node and `x` / `y` are an offset from the node's top-left corner (absent ⇒ the node's top-right corner). Without `nodeId`, `x` / `y` are absolute document coordinates on `pageId` (absent ⇒ the document's first page).",
+      "type": "object",
+      "properties": {
+        "pageId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "nodeId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "x": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "y": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        }
+      }
+    },
+    "CommentMessage": {
+      "description": "One message in a thread.",
+      "type": "object",
+      "required": [
+        "author",
+        "text"
+      ],
+      "properties": {
+        "author": {
+          "$ref": "#/definitions/CommentAuthor"
+        },
+        "text": {
+          "type": "string"
+        },
+        "createdAt": {
+          "description": "Unix epoch milliseconds.",
+          "default": 0,
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0.0
+        }
+      }
+    },
+    "CommentAuthor": {
+      "description": "Who wrote a message.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "default": "user",
+          "allOf": [
+            {
+              "$ref": "#/definitions/CommentAuthorKind"
+            }
+          ]
+        },
+        "name": {
+          "description": "Display name — a person's name or an agent's name.",
+          "default": "",
+          "type": "string"
+        }
+      }
+    },
+    "CommentAuthorKind": {
+      "description": "Whether a message came from a person (GUI) or an agent (MCP).",
+      "type": "string",
+      "enum": [
+        "user",
+        "agent"
       ]
     }
   }

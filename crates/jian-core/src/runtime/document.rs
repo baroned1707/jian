@@ -93,6 +93,15 @@ impl Runtime {
         conform_reload: bool,
         install_layout: bool,
     ) -> CoreResult<()> {
+        let mut projection_warnings = Vec::new();
+        if self.playback.is_some() && !schema.is_responsive() && schema.routes.is_none() {
+            let (projected, warnings) =
+                jian_ops_schema::screen_projection::project_screens(&schema);
+            if let Some((normalized, _)) = projected {
+                schema = normalized;
+            }
+            projection_warnings.extend(warnings.into_iter().map(|warning| warning.to_string()));
+        }
         let route_snapshot = conform_reload.then(|| self.nav.current());
         let reload_declaration_schema = schema.clone();
         let prepared = prepare_document(
@@ -224,8 +233,26 @@ impl Runtime {
                 .preview_cancel_compensations_except(&retained, &cancellation_state);
         }
         let live_state = cancellation_state.app_snapshot();
-        let (merged_state, mut conformance_warnings) =
+        let (mut merged_state, mut conformance_warnings) =
             crate::state::conformance::merge_scope(&live_state, &staged_defaults, &declared_state);
+        // `merge_scope` rebuilds the app scope from the NEW declaration, so a
+        // key an action created without any declaration (`set $app.qty` in a
+        // design that never declared `qty`) was silently dropped by the next
+        // reload — including the binding-reflow document swaps Preview does
+        // on every text change, which showed `null` right after a successful
+        // `set`. Keep such runtime-born keys; a key the PREVIOUS document
+        // declared and the new one removed is still pruned as before.
+        let previously_declared = self
+            .document
+            .as_ref()
+            .and_then(|document| document.schema.state.as_ref());
+        for (key, value) in &live_state {
+            let runtime_born = !declared_state.contains_key(key)
+                && previously_declared.map_or(true, |previous| !previous.contains_key(key));
+            if runtime_born {
+                merged_state.insert(key.clone(), value.clone());
+            }
+        }
         let mut page_merges = Vec::new();
         let mut self_merges = Vec::new();
         if conform_reload {
@@ -386,6 +413,7 @@ impl Runtime {
         self.action_surface_inputs = action_surface_inputs;
         self.action_surface_generation = self.action_surface_generation.wrapping_add(1);
         self.load_warnings = prepared.warnings;
+        self.load_warnings.extend(projection_warnings);
         if conform_reload {
             self.load_warnings.extend(conformance_warnings);
         }
@@ -401,6 +429,7 @@ impl Runtime {
         self.widget_states
             .set_page_key(self.active_page_key.clone());
         self.image_store.begin_reload_ownership();
+        self.reset_standalone_scroll();
         self.document = Some(doc);
         self.text_geometry_ready = staged_geometry.is_some();
         if let Some((layout, spatial, layout_warnings)) = staged_geometry {

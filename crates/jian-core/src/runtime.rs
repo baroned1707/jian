@@ -61,6 +61,7 @@ mod keyboard_input;
 mod layout_runtime;
 mod lifecycle;
 mod lifecycle_dispatch;
+mod playback;
 mod pointer_input;
 mod pump;
 mod reload_resources;
@@ -162,6 +163,7 @@ pub struct Runtime {
     pub ui_mutation_sink: Rc<dyn UiMutationSink>,
     /// R7 structured animation requests. Preview installs one bounded
     /// session timeline; ordinary runtimes keep a diagnostic null sink.
+    playback: Option<playback::Playback>,
     pub animation_sink: Rc<dyn AnimationSink>,
     /// R9 action start/result observer used by Preview tracing.
     pub observer: Rc<dyn ActionObserver>,
@@ -216,6 +218,8 @@ mod tests {
     include!("runtime/tests_reload.rs");
     include!("runtime/tests_async_resources.rs");
     include!("runtime/tests_widgets.rs");
+    include!("runtime/tests_text_bindings.rs");
+    include!("runtime/tests_runtime_born_state.rs");
     include!("runtime/tests_tabs.rs");
     include!("runtime/tests_input_layout.rs");
     include!("runtime/tests_variants.rs");

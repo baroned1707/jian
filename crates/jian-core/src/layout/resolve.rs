@@ -356,6 +356,7 @@ pub(crate) fn node_to_style_responsive(
     warnings: &mut Vec<String>,
 ) -> Style {
     let mut style = node_to_style(node);
+    super::fill_text::apply_min_width(&mut style, node);
     if let (Some(base), Some(limits)) = (node_base(node), node_limits(node)) {
         let limits = limits.sanitized(&base.id, warnings);
         apply_limits(&mut style, &limits);
@@ -563,6 +564,10 @@ pub fn apply_fill_container_axes(
         style.size.height = auto();
     }
 }
+
+#[cfg(test)]
+#[path = "resolve_fill_text_tests.rs"]
+mod fill_text_tests;
 
 #[cfg(test)]
 mod tests {
