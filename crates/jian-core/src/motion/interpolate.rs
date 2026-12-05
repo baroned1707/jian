@@ -88,16 +88,27 @@ pub fn interpolate_color(
     let Some(to) = to.as_str().and_then(Color::from_hex) else {
         return serde_json::Value::String(color_hex(from));
     };
+    let alpha_from = f32::from(from.a()) / 255.0;
+    let alpha_to = f32::from(to.a()) / 255.0;
+    let alpha = (alpha_from + (alpha_to - alpha_from) * progress).clamp(0.0, 1.0);
+    // CSS interpolates sRGB colours premultiplied by alpha, so the hue of a
+    // fully transparent end does not tint the middle of the fade, and an
+    // exported keyframe animation plays the same in a browser. With both ends
+    // opaque this equals plain per-channel interpolation.
     let channel = |from: u8, to: u8| {
-        (f32::from(from) + (f32::from(to) - f32::from(from)) * progress)
-            .round()
-            .clamp(0.0, 255.0) as u8
+        if alpha <= f32::EPSILON {
+            return 0;
+        }
+        let premultiplied_from = f32::from(from) * alpha_from;
+        let premultiplied_to = f32::from(to) * alpha_to;
+        let value = premultiplied_from + (premultiplied_to - premultiplied_from) * progress;
+        (value / alpha).round().clamp(0.0, 255.0) as u8
     };
     serde_json::Value::String(color_hex(Color::rgba(
         channel(from.r(), to.r()),
         channel(from.g(), to.g()),
         channel(from.b(), to.b()),
-        channel(from.a(), to.a()),
+        (alpha * 255.0).round().clamp(0.0, 255.0) as u8,
     )))
 }
 
@@ -145,6 +156,25 @@ mod tests {
         assert_eq!(
             interpolate_color(&json!("nope"), &json!("#000000"), 0.5),
             json!("nope")
+        );
+    }
+
+    #[test]
+    fn colours_with_different_alpha_interpolate_premultiplied() {
+        // A fully transparent red fading to opaque blue never tints the
+        // middle red: the transparent end contributes no colour.
+        assert_eq!(
+            interpolate_color(&json!("#ff000000"), &json!("#0000ffff"), 0.5),
+            json!("#0000ff80")
+        );
+        assert_eq!(
+            interpolate_color(&json!("#ff000000"), &json!("#0000ffff"), 0.0),
+            json!("#00000000")
+        );
+        // Premultiplied mix of #ff800020 and #2060c0e0 at 25%: alpha 80/255.
+        assert_eq!(
+            interpolate_color(&json!("#ff800020"), &json!("#2060c0e0"), 0.25),
+            json!("#636a8650")
         );
     }
 

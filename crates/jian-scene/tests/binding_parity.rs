@@ -131,15 +131,21 @@ fn paint_targets_store_the_same_values() {
     assert!((node.opacity * node.composite_opacity - number("opacity")).abs() < 1e-6);
     assert_eq!(node.corner_radius, number("cornerRadius"));
     assert!((node.rotation.to_degrees() - number("rotation")).abs() < 1e-4);
+    // The scene bakes the node's paint opacity into the alpha of `fill` and
+    // `stroke` (the schema keeps it only in `opacity`), so compare the colour
+    // with that factor divided back out.
+    let authored = |color: jian_widgets::Color| {
+        scene_color(jian_widgets::Color {
+            a: color.a / node.opacity,
+            ..color
+        })
+    };
     assert_eq!(
-        scene_color(node.fill.expect("fill")),
+        authored(node.fill.expect("fill")),
         object["fill"][0]["color"]
     );
-    let stroke = node.stroke.expect("stroke");
-    assert_eq!(
-        scene_color(stroke.color),
-        object["stroke"]["fill"][0]["color"]
-    );
+    let stroke = node.stroke.as_ref().expect("stroke");
+    assert_eq!(authored(stroke.color), object["stroke"]["fill"][0]["color"]);
     assert_eq!(f64::from(stroke.width), object["stroke"]["thickness"]);
     assert_eq!(node.hidden, object["visible"] == json!(false));
 }

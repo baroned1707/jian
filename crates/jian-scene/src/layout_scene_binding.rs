@@ -63,7 +63,10 @@ pub fn apply_value(node: &mut SceneNode, target: BindingTarget, value: &RuntimeV
         }
         BindingTarget::Fill | BindingTarget::TextColor => {
             if let Some(color) = color(value) {
-                node.fill = Some(color);
+                // The legacy `fill` carries the node's direct paint opacity
+                // baked into its alpha; the fill layers do not (the painter
+                // multiplies those by `opacity`).
+                node.fill = Some(bake_opacity(color, node.opacity));
                 if let Some(SceneFillLayer::Solid {
                     color: layer_color, ..
                 }) = node.fill_layers.first_mut()
@@ -74,6 +77,7 @@ pub fn apply_value(node: &mut SceneNode, target: BindingTarget, value: &RuntimeV
         }
         BindingTarget::Stroke => {
             if let Some(color) = color(value) {
+                let color = bake_opacity(color, node.opacity);
                 if let Some(stroke) = node.stroke.as_mut() {
                     stroke.color = color;
                 } else {
@@ -145,6 +149,17 @@ pub fn apply_value(node: &mut SceneNode, target: BindingTarget, value: &RuntimeV
         BindingTarget::Variant | BindingTarget::ActiveState => {
             apply_structural_state(node, value);
         }
+    }
+}
+
+/// `color` with the node's direct paint opacity folded into its alpha, the
+/// form the scene builder gives `fill` and `stroke` (see
+/// [`set_leaf_opacity`], which rescales the same baked alpha). A colour write
+/// that skipped this would put an unfaded colour back after an opacity write.
+fn bake_opacity(color: Color, opacity: f32) -> Color {
+    Color {
+        a: (color.a * opacity.clamp(0.0, 1.0)).clamp(0.0, 1.0),
+        ..color
     }
 }
 
@@ -347,6 +362,29 @@ mod tests {
             (node.fill.unwrap().a - 1.0).abs() < 1e-6,
             "fades back above base"
         );
+    }
+
+    #[test]
+    fn a_colour_written_after_an_opacity_write_keeps_the_fade() {
+        for opacity_first in [true, false] {
+            let mut node = rect_node("leaf");
+            node.fill = Some(Color::rgb_u8(255, 255, 255));
+            let fade = (BindingTarget::Opacity, value(json!(0.5)));
+            let tint = (BindingTarget::Fill, value(json!("#112233")));
+            let order = if opacity_first {
+                [fade, tint]
+            } else {
+                [tint, fade]
+            };
+            for (target, written) in order {
+                apply_value(&mut node, target, &written);
+            }
+            assert_eq!(node.opacity, 0.5);
+            assert!(
+                (node.fill.unwrap().a - 0.5).abs() < 1e-6,
+                "opacity first = {opacity_first}"
+            );
+        }
     }
 
     #[test]

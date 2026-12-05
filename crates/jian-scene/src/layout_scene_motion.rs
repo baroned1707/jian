@@ -44,8 +44,11 @@ pub fn sample_scene_property(
         // A visual offset is applied on top of the solved rect and never
         // stored on the scene node, so the sampled baseline is always 0.
         AnimationProperty::TranslateX | AnimationProperty::TranslateY => json!(0.0),
-        AnimationProperty::Fill => Value::String(scene_color(node.fill?)),
-        AnimationProperty::Stroke => Value::String(scene_color(node.stroke.as_ref()?.color)),
+        AnimationProperty::Fill => Value::String(scene_color(unbaked(node.fill?, node.opacity))),
+        AnimationProperty::Stroke => Value::String(scene_color(unbaked(
+            node.stroke.as_ref()?.color,
+            node.opacity,
+        ))),
         AnimationProperty::CornerRadius => json!(node.corner_radius),
         AnimationProperty::Width => json!(node.bounds.size.x),
         AnimationProperty::Height => json!(node.bounds.size.y),
@@ -61,6 +64,20 @@ pub fn sample_scene_property(
         }
         AnimationProperty::ShaderUniform(_) | AnimationProperty::Custom(_) => return None,
     })
+}
+
+/// A scene colour with the node's direct paint opacity divided back out: the
+/// authored colour a motion write expects, because `apply_value` bakes the
+/// opacity in again. Without it a colour read from the scene and written back
+/// would fade twice.
+fn unbaked(color: Color, opacity: f32) -> Color {
+    if opacity <= f32::EPSILON || opacity >= 1.0 {
+        return color;
+    }
+    Color {
+        a: (color.a / opacity).clamp(0.0, 1.0),
+        ..color
+    }
 }
 
 /// Paint one frame of motion overrides onto the active page. Each node's
@@ -213,6 +230,23 @@ mod tests {
             Some(json!(1.0))
         );
         assert_eq!(sample("missing", AnimationProperty::Opacity), None);
+    }
+
+    #[test]
+    fn a_leaf_colour_is_read_without_its_baked_opacity() {
+        let mut scene = scene();
+        let card = &mut scene.pages[0].children[0];
+        card.opacity = 0.5;
+        card.fill = Some(Color::rgba_u8(255, 0, 0, 0.5));
+        card.stroke = Some(crate::layout_scene::SceneStroke {
+            color: Color::rgba_u8(0, 0, 255, 0.25),
+            width: 1.0,
+            sides: None,
+            align: crate::layout_scene::SceneStrokeAlign::Center,
+        });
+        let sample = |property| sample_scene_property(&scene, "card", &property);
+        assert_eq!(sample(AnimationProperty::Fill), Some(json!("#ff0000")));
+        assert_eq!(sample(AnimationProperty::Stroke), Some(json!("#0000ff80")));
     }
 
     #[test]

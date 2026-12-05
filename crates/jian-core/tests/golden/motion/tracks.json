@@ -4985,217 +4985,217 @@
         },
         {
           "t": 8,
-          "value": "#fb040082",
+          "value": "#f8070082",
           "finished": false
         },
         {
           "t": 16,
-          "value": "#ee110088",
+          "value": "#df200088",
           "finished": false
         },
         {
           "t": 24,
-          "value": "#d12e0097",
+          "value": "#b24d0097",
           "finished": false
         },
         {
           "t": 32,
-          "value": "#a25d00ae",
+          "value": "#778800ae",
           "finished": false
         },
         {
           "t": 40,
-          "value": "#6c9300c9",
+          "value": "#45ba00c9",
           "finished": false
         },
         {
           "t": 48,
-          "value": "#3bc400e2",
+          "value": "#21de00e2",
           "finished": false
         },
         {
           "t": 56,
-          "value": "#12ed00f6",
+          "value": "#09f600f6",
           "finished": false
         },
         {
           "t": 64,
-          "value": "#00ef10ef",
+          "value": "#00ff00ef",
           "finished": false
         },
         {
           "t": 72,
-          "value": "#00d22dd2",
+          "value": "#00ff00d2",
           "finished": false
         },
         {
           "t": 80,
-          "value": "#00b946b9",
+          "value": "#00ff00b9",
           "finished": false
         },
         {
           "t": 88,
-          "value": "#00a45ba4",
+          "value": "#00ff00a4",
           "finished": false
         },
         {
           "t": 96,
-          "value": "#00916e91",
+          "value": "#00ff0091",
           "finished": false
         },
         {
           "t": 104,
-          "value": "#00817e81",
+          "value": "#00ff0081",
           "finished": false
         },
         {
           "t": 112,
-          "value": "#00728d72",
+          "value": "#00ff0072",
           "finished": false
         },
         {
           "t": 120,
-          "value": "#00659a65",
+          "value": "#00ff0065",
           "finished": false
         },
         {
           "t": 128,
-          "value": "#0059a659",
+          "value": "#00ff0059",
           "finished": false
         },
         {
           "t": 136,
-          "value": "#004eb14e",
+          "value": "#00ff004e",
           "finished": false
         },
         {
           "t": 144,
-          "value": "#0045ba45",
+          "value": "#00ff0045",
           "finished": false
         },
         {
           "t": 152,
-          "value": "#003cc33c",
+          "value": "#00ff003c",
           "finished": false
         },
         {
           "t": 160,
-          "value": "#0034cb34",
+          "value": "#00ff0034",
           "finished": false
         },
         {
           "t": 168,
-          "value": "#002dd22d",
+          "value": "#00ff002d",
           "finished": false
         },
         {
           "t": 176,
-          "value": "#0027d827",
+          "value": "#00ff0027",
           "finished": false
         },
         {
           "t": 184,
-          "value": "#0021de21",
+          "value": "#00ff0021",
           "finished": false
         },
         {
           "t": 192,
-          "value": "#001ce31c",
+          "value": "#00ff001c",
           "finished": false
         },
         {
           "t": 200,
-          "value": "#0018e718",
+          "value": "#00ff0018",
           "finished": false
         },
         {
           "t": 208,
-          "value": "#0014eb14",
+          "value": "#00ff0014",
           "finished": false
         },
         {
           "t": 216,
-          "value": "#0010ef10",
+          "value": "#00ff0010",
           "finished": false
         },
         {
           "t": 224,
-          "value": "#000df20d",
+          "value": "#00ff000d",
           "finished": false
         },
         {
           "t": 232,
-          "value": "#000af50a",
+          "value": "#00ff000a",
           "finished": false
         },
         {
           "t": 240,
-          "value": "#0008f708",
+          "value": "#00ff0008",
           "finished": false
         },
         {
           "t": 248,
-          "value": "#0006f906",
+          "value": "#00ff0006",
           "finished": false
         },
         {
           "t": 256,
-          "value": "#0004fb04",
+          "value": "#00ff0004",
           "finished": false
         },
         {
           "t": 264,
-          "value": "#0003fc03",
+          "value": "#00ff0003",
           "finished": false
         },
         {
           "t": 272,
-          "value": "#0002fd02",
+          "value": "#00ff0002",
           "finished": false
         },
         {
           "t": 280,
-          "value": "#0001fe01",
+          "value": "#00ff0001",
           "finished": false
         },
         {
           "t": 288,
-          "value": "#0000ff00",
+          "value": "#00ff0000",
           "finished": false
         },
         {
           "t": 296,
-          "value": "#0000ff00",
+          "value": "#00ff0000",
           "finished": false
         },
         {
           "t": 304,
-          "value": "#0000ff00",
+          "value": "#00000000",
           "finished": true
         },
         {
           "t": 312,
-          "value": "#0000ff00",
+          "value": "#00000000",
           "finished": true
         },
         {
           "t": 320,
-          "value": "#0000ff00",
+          "value": "#00000000",
           "finished": true
         },
         {
           "t": 328,
-          "value": "#0000ff00",
+          "value": "#00000000",
           "finished": true
         },
         {
           "t": 336,
-          "value": "#0000ff00",
+          "value": "#00000000",
           "finished": true
         },
         {
           "t": 344,
-          "value": "#0000ff00",
+          "value": "#00000000",
           "finished": true
         }
       ]

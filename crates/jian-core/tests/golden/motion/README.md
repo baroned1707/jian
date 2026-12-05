@@ -21,3 +21,10 @@ into `jian_core::motion`, so the moved code can be checked value for value.
 The vectors keep today's quirks: curve x is solved with 16 bisection steps,
 so `standard` reads 1.7e-10 at p = 0 and `emphasizedAccelerate` reaches only
 0.99998 at p = 1.
+
+## Deliberate changes after recording
+
+- `tracks.json`, case `color_alpha_three_stop`: colours whose ends differ in
+  alpha now interpolate premultiplied by alpha, as CSS does, so an exported
+  keyframe animation and Preview agree in a browser. Opaque-to-opaque colours
+  (`color_fill_ease`) are unchanged. Regenerated with the command above.
